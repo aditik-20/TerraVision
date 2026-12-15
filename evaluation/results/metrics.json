@@ -1,0 +1,7 @@
+{
+    "test_images": 2700,
+    "accuracy": 0.9614814814814815,
+    "macro_precision": 0.9606828948404569,
+    "macro_recall": 0.9600000000000002,
+    "macro_f1_score": 0.9599213229447224
+}
