@@ -1,7 +1,7 @@
-
 import os
 import json
 import tempfile
+from io import BytesIO
 
 import rasterio
 import streamlit as st
@@ -22,6 +22,25 @@ from geospatial.analyzer import (
     find_rgb_bands
 )
 
+from landcover.segmenter import (
+    load_rgb_image,
+    predict_segmentation,
+    get_class_distribution
+)
+
+# ============================================================
+# HELPER FUNCTIONS
+# ============================================================
+
+def _png_bytes(image):
+    buffer = BytesIO()
+    image.save(buffer, format="PNG")
+    return buffer.getvalue()
+
+
+# ============================================================
+# PAGE CONFIGURATION
+# ============================================================
 
 # ============================================================
 # PAGE CONFIGURATION
@@ -67,7 +86,29 @@ else:
         for name, rgb in zip(class_names, CLASS_COLORS)
     }
 
+@st.cache_resource
+def load_unet_model():
 
+    model_path = "models/landcover_unet.keras"
+
+    if not os.path.exists(model_path):
+        raise FileNotFoundError(
+            f"U-Net model not found: {model_path}"
+        )
+
+    return tf.keras.models.load_model(
+        model_path,
+        compile=False
+    )
+
+
+try:
+    unet_model = load_unet_model()
+except Exception as e:
+    unet_model = None
+    unet_load_error = str(e)
+else:
+    unet_load_error = None
 # ============================================================
 # LOAD MODEL
 # ============================================================
@@ -244,6 +285,7 @@ page_options = [
     "Batch Analysis",
     "Geospatial Analysis",
     "Land Cover",
+    "Land Cover Segmentation",
     "Performance",
     "About"
 ]
@@ -1165,6 +1207,214 @@ elif page == "Geospatial Analysis":
                     )
 
 
+# ============================================================
+# LAND COVER SEGMENTATION — U-NET
+# ============================================================
+
+elif page == "Land Cover Segmentation":
+
+    st.title("Pixel-Level Land Cover Segmentation")
+    if unet_model is None:
+        st.error(f"U-Net model could not load: {unet_load_error}")
+        st.stop()
+
+    st.caption(
+        "Identify buildings, woodland, water and roads "
+        "using the trained U-Net segmentation model."
+    )
+
+    st.info(
+        "Upload an RGB satellite image. U-Net predicts a "
+        "land-cover class for each pixel."
+    )
+
+    uploaded_file = st.file_uploader(
+        "Upload Satellite Image",
+        type=["tif", "tiff", "png", "jpg", "jpeg"],
+        key="unet_upload"
+    )
+
+    if uploaded_file:
+
+        try:
+            original_image = load_rgb_image(uploaded_file)
+
+            st.subheader("Uploaded Satellite Image")
+
+            st.image(
+                original_image,
+                caption="Original RGB Image",
+                use_container_width=True
+            )
+
+            st.caption(
+                f"Image resolution: "
+                f"{original_image.shape[1]} × "
+                f"{original_image.shape[0]} pixels"
+            )
+
+            if st.button(
+                "Run Land Cover Segmentation",
+                key="run_unet"
+            ):
+
+                with st.spinner(
+                    "U-Net is analysing satellite imagery..."
+                ):
+
+                    mask, colour_map, confidence = (
+                        predict_segmentation(
+                            original_image,
+                            unet_model
+                        )
+                    )
+
+                    distribution = get_class_distribution(mask)
+
+                    st.session_state["unet_results"] = {
+                        "mask": mask,
+                        "colour_map": colour_map,
+                        "distribution": distribution,
+                        "source": uploaded_file.name,
+                        "original_image": original_image
+                    }
+
+                st.success(
+                    "Land-cover segmentation completed!"
+                )
+
+        except Exception as e:
+            st.error(f"Segmentation failed: {e}")
+
+    # --------------------------------------------------------
+    # DISPLAY RESULTS
+    # --------------------------------------------------------
+
+    if "unet_results" in st.session_state:
+
+        results = st.session_state["unet_results"]
+
+        mask = results["mask"]
+        colour_map = results["colour_map"]
+        distribution = results["distribution"]
+
+        st.divider()
+
+        st.subheader("Segmentation Results")
+
+        col1, col2 = st.columns(2)
+
+        with col1:
+            st.markdown("**Original Satellite Image**")
+
+            st.image(
+                results["original_image"],
+                caption="Original Satellite Image",
+                use_container_width=True
+            )
+        with col2:
+            st.markdown("**U-Net Predicted Segmentation**")
+
+            st.image(
+                colour_map,
+                use_container_width=True
+            )
+
+        st.divider()
+
+        st.subheader("Land Cover Legend")
+
+        legend_cols = st.columns(5)
+
+        class_colors = {
+            "Background": "#232323",
+            "Building": "#dc3232",
+            "Woodland": "#228b22",
+            "Water": "#1e90ff",
+            "Road": "#ffc800"
+        }
+
+        for col, (name, color) in zip(
+            legend_cols,
+            class_colors.items()
+        ):
+
+            with col:
+                st.markdown(
+                    f"""
+                    <div style="
+                        background:{color};
+                        padding:12px 5px;
+                        border-radius:8px;
+                        text-align:center;
+                        color:white;
+                        font-weight:bold;">
+                        {name}
+                    </div>
+                    """,
+                    unsafe_allow_html=True
+                )
+
+        st.divider()
+
+        st.subheader("Pixel Distribution")
+
+        df = pd.DataFrame(distribution)
+
+        col1, col2 = st.columns(2)
+
+        with col1:
+            st.dataframe(
+                df,
+                use_container_width=True,
+                hide_index=True
+            )
+
+        with col2:
+            fig = px.pie(
+                df,
+                names="Class",
+                values="Pixels",
+                title="Predicted Land-Cover Composition",
+                hole=0.45
+            )
+
+            fig.update_layout(
+                template="plotly_dark",
+                paper_bgcolor="rgba(0,0,0,0)",
+                plot_bgcolor="rgba(0,0,0,0)"
+            )
+
+            st.plotly_chart(
+                fig,
+                use_container_width=True
+            )
+
+        st.divider()
+
+        st.subheader("Download Segmentation")
+
+        mask_image = Image.fromarray(mask)
+
+        colour_image = Image.fromarray(colour_map)
+
+        col1, col2 = st.columns(2)
+
+        with col1:
+            st.download_button(
+                "Download Segmentation Mask",
+                data=_png_bytes(mask_image),
+                file_name="terravision_segmentation_mask.png",
+                mime="image/png"
+            )
+
+        with col2:
+            st.download_button(
+                "Download Colour Segmentation",
+                data=_png_bytes(colour_image),
+                file_name="terravision_landcover_map.png",
+                mime="image/png"
+            )
 # ============================================================
 # LAND COVER CATEGORIES
 # ============================================================

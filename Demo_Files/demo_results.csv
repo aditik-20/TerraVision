@@ -1,0 +1,16 @@
+Image,Ground Truth,Sample ID,Mean IoU (%),Foreground (%)
+demo_01.tif,demo_01_ground_truth.tif,M-33-20-D-c-4-2_105,99.98,100.0
+demo_02.tif,demo_02_ground_truth.tif,M-33-20-D-c-4-2_92,99.98,100.0
+demo_03.tif,demo_03_ground_truth.tif,M-33-7-A-d-2-3_178,99.9,100.0
+demo_04.tif,demo_04_ground_truth.tif,M-33-7-A-d-2-3_203,99.86,100.0
+demo_05.tif,demo_05_ground_truth.tif,M-33-7-A-d-2-3_200,99.86,100.0
+demo_06.tif,demo_06_ground_truth.tif,M-33-20-D-c-4-2_124,99.83,100.0
+demo_07.tif,demo_07_ground_truth.tif,M-33-20-D-c-4-2_129,99.81,100.0
+demo_08.tif,demo_08_ground_truth.tif,M-33-7-A-d-2-3_218,99.75,100.0
+demo_09.tif,demo_09_ground_truth.tif,M-33-7-A-d-2-3_209,99.37,100.0
+demo_10.tif,demo_10_ground_truth.tif,M-33-20-D-c-4-2_240,99.16,100.0
+demo_11.tif,demo_11_ground_truth.tif,M-33-20-D-c-4-2_73,99.11,100.0
+demo_12.tif,demo_12_ground_truth.tif,M-33-20-D-c-4-2_153,99.04,100.0
+demo_13.tif,demo_13_ground_truth.tif,M-33-20-D-c-4-2_134,97.58,100.0
+demo_14.tif,demo_14_ground_truth.tif,M-33-20-D-c-4-2_93,97.47,100.0
+demo_15.tif,demo_15_ground_truth.tif,M-33-20-D-d-3-3_147,97.41,100.0
